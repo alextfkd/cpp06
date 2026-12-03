@@ -58,4 +58,4 @@ AlignConsecutiveMacros: true
 # Align comments at the end of lines
 AlignTrailingComments: true
 
-InsertNewlineAtEOF: true
+# InsertNewlineAtEOF: true # Not needed for Makefile
