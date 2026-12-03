@@ -6,7 +6,7 @@
 /*   By: tkatsuma <tkatsuma@student.42tokyo.jp>     +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/26 03:44:19 by tkatsuma          #+#    #+#             */
-/*   Updated: 2026/11/26 04:47:45 by tkatsuma         ###   ########.fr       */
+/*   Updated: 2026/11/26 04:55:23 by tkatsuma         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -57,14 +57,11 @@ class ScalarConverter {
 
   class NotDisplayableException : public std::exception {
    public:
-    NotDisplayableException() : std::exception() {}
-    virtual ~NotDisplayableException() throw() {}
     virtual const char *what() const throw() { return "Non displayable"; }
   };
+
   class ImpossibleConversionException : public std::exception {
    public:
-    ImpossibleConversionException() : std::exception() {}
-    virtual ~ImpossibleConversionException() throw() {}
     virtual const char *what() const throw() { return "impossible"; }
   };
 };
