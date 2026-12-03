@@ -80,26 +80,25 @@ std::string ScalarConverter::_to_int(const std::string &literal) {
     value = static_cast<unsigned char>(literal[0]);
   } else if (literal.length() == 3 && literal[0] == '\'' &&
              literal[2] == '\'') {
-  return literal;
-
-}
-std::string ScalarConverter::_to_float(const std::string &literal) {
-  return literal;
-}
-std::string ScalarConverter::_to_double(const std::string &literal) {
-  return literal;
-}
+    return literal;
+  }
+  std::string ScalarConverter::_to_float(const std::string &literal) {
+    return literal;
+  }
+  std::string ScalarConverter::_to_double(const std::string &literal) {
+    return literal;
+  }
 
 #include <iostream>
 #include <string>
-void ScalarConverter::convert(const std::string &literal) {
-  try {
-    std::string const converted = _to_char(literal);
-    std::cout << "char: " << converted << std::endl;
-  } catch (const std::exception &e) {
-    std::cout << "char: " << e.what() << std::endl;
+  void ScalarConverter::convert(const std::string &literal) {
+    try {
+      std::string const converted = _to_char(literal);
+      std::cout << "char: " << converted << std::endl;
+    } catch (const std::exception &e) {
+      std::cout << "char: " << e.what() << std::endl;
+    }
+    // std::cout << "int: " << _to_int(literal) << std::endl;
+    // std::cout << "float: " << _to_float(literal) << std::endl;
+    // std::cout << "double: " << _to_double(literal) << std::endl;
   }
-  // std::cout << "int: " << _to_int(literal) << std::endl;
-  // std::cout << "float: " << _to_float(literal) << std::endl;
-  // std::cout << "double: " << _to_double(literal) << std::endl;
-}
