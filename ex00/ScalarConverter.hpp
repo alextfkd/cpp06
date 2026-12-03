@@ -6,7 +6,7 @@
 /*   By: tkatsuma <tkatsuma@student.42tokyo.jp>     +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/26 03:44:19 by tkatsuma          #+#    #+#             */
-/*   Updated: 2026/11/26 04:55:23 by tkatsuma         ###   ########.fr       */
+/*   Updated: 2026/12/03 08:58:08 by tkatsuma         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -43,26 +43,27 @@ You have to handle these pseudo-literals as well (you know, for fun): -inf,
 */
 class ScalarConverter {
  private:
+  ScalarConverter();
+  ScalarConverter(const ScalarConverter &other);
+  ScalarConverter &operator=(const ScalarConverter &other);
+  ~ScalarConverter();
+
   static std::string _to_char(const std::string &literal);
   static std::string _to_int(const std::string &literal);
   static std::string _to_float(const std::string &literal);
   static std::string _to_double(const std::string &literal);
 
  public:
-  // ScalarConverter();
-  // ScalarConverter(const ScalarConverter &other);
-  // ScalarConverter &operator=(const ScalarConverter &other);
-  //~ScalarConverter();
   static void convert(const std::string &literal);
 
   class NotDisplayableException : public std::exception {
    public:
-    virtual const char *what() const throw() { return "Non displayable"; }
+    virtual const char *what() const throw();
   };
 
   class ImpossibleConversionException : public std::exception {
    public:
-    virtual const char *what() const throw() { return "impossible"; }
+    virtual const char *what() const throw();
   };
 };
 
