@@ -16,7 +16,7 @@
 #include <string>
 
 struct Data {
-  int id;
+  int         id;
   std::string name;
 };
 
