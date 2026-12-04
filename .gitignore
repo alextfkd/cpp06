@@ -1,3 +1,6 @@
 ex00/main.o
 ex00/convert
 ex00/ScalarConverter.o
+ex01/main.o
+ex01/serializer
+ex01/Serializer.o
