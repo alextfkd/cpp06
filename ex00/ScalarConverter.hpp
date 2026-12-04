@@ -48,23 +48,13 @@ class ScalarConverter {
   ScalarConverter &operator=(const ScalarConverter &other);
   ~ScalarConverter();
 
-  static std::string _to_char(const std::string &literal);
-  static std::string _to_int(const std::string &literal);
-  static std::string _to_float(const std::string &literal);
-  static std::string _to_double(const std::string &literal);
+  static void _from_char(char c);
+  static void _from_int(int i);
+  static void _from_float(float f);
+  static void _from_double(double d);
 
  public:
   static void convert(const std::string &literal);
-
-  class NotDisplayableException : public std::exception {
-   public:
-    virtual const char *what() const throw();
-  };
-
-  class ImpossibleConversionException : public std::exception {
-   public:
-    virtual const char *what() const throw();
-  };
 };
 
 #endif

@@ -13,6 +13,7 @@
 #include "ScalarConverter.hpp"
 
 #include <cctype>
+#include <cerrno>
 #include <climits>
 #include <cstdlib>
 #include <limits>
@@ -45,6 +46,8 @@ You have to handle these pseudo-literals as well (you know, for fun): -inf,
 +inf, and nan.
 */
 
+enum LiteralType { kChar, kInt, kFloat, kDouble, kInvalid };
+
 static bool is_nan(double value) { return value != value; }
 
 static bool is_inf(double value) {
@@ -52,21 +55,24 @@ static bool is_inf(double value) {
          value == -std::numeric_limits<double>::infinity();
 }
 
-static bool parse_pseudo_literal(const std::string &literal, double &value) {
-  if (literal == "nan" || literal == "nanf") {
-    value = std::numeric_limits<double>::quiet_NaN();
-  } else if (literal == "+inf" || literal == "inf" || literal == "+inff" ||
-             literal == "inff") {
-    value = std::numeric_limits<double>::infinity();
-  } else if (literal == "-inf" || literal == "-inff") {
-    value = -std::numeric_limits<double>::infinity();
-  } else {
-    return false;
-  }
-  return true;
+static bool is_float_pseudo_literal(const std::string &literal) {
+  return literal == "nanf" || literal == "+inff" || literal == "-inff" ||
+         literal == "inff";
 }
 
-static bool is_decimal_literal(const std::string &literal) {
+static bool is_double_pseudo_literal(const std::string &literal) {
+  return literal == "nan" || literal == "+inf" || literal == "-inf" ||
+         literal == "inf";
+}
+
+static bool is_char_literal(const std::string &literal) {
+  if (literal.length() == 1) {
+    return !std::isdigit(static_cast<unsigned char>(literal[0]));
+  }
+  return literal.length() == 3 && literal[0] == '\'' && literal[2] == '\'';
+}
+
+static LiteralType detect_decimal_type(const std::string &literal) {
   std::string::size_type i = 0;
   if (i < literal.length() && (literal[i] == '+' || literal[i] == '-')) {
     ++i;
@@ -77,38 +83,70 @@ static bool is_decimal_literal(const std::string &literal) {
     saw_digit = true;
     ++i;
   }
-  if (i < literal.length() && literal[i] == '.') {
-    ++i;
-    while (i < literal.length() &&
-           std::isdigit(static_cast<unsigned char>(literal[i]))) {
-      saw_digit = true;
-      ++i;
-    }
-    if (i < literal.length() && literal[i] == 'f') {
-      ++i;
-    }
+  if (i == literal.length()) {
+    return saw_digit ? kInt : kInvalid;
   }
-  return saw_digit && i == literal.length();
+  if (literal[i] != '.') {
+    return kInvalid;
+  }
+  ++i;
+  while (i < literal.length() &&
+         std::isdigit(static_cast<unsigned char>(literal[i]))) {
+    saw_digit = true;
+    ++i;
+  }
+  if (!saw_digit) {
+    return kInvalid;
+  }
+  if (i == literal.length()) {
+    return kDouble;
+  }
+  if (literal[i] == 'f' && i + 1 == literal.length()) {
+    return kFloat;
+  }
+  return kInvalid;
 }
 
-static bool parse_literal(const std::string &literal, double &value) {
-  if (parse_pseudo_literal(literal, value)) {
-    return true;
+static LiteralType detect_type(const std::string &literal) {
+  if (is_float_pseudo_literal(literal)) {
+    return kFloat;
   }
-  if (literal.length() == 1 &&
-      !std::isdigit(static_cast<unsigned char>(literal[0]))) {
-    value = static_cast<unsigned char>(literal[0]);
-    return true;
+  if (is_double_pseudo_literal(literal)) {
+    return kDouble;
   }
-  if (literal.length() == 3 && literal[0] == '\'' && literal[2] == '\'') {
-    value = static_cast<unsigned char>(literal[1]);
-    return true;
+  if (is_char_literal(literal)) {
+    return kChar;
   }
-  if (!is_decimal_literal(literal)) {
-    return false;
+  return detect_decimal_type(literal);
+}
+
+static double parse_floating(const std::string &literal) {
+  if (literal == "nan" || literal == "nanf") {
+    return std::numeric_limits<double>::quiet_NaN();
   }
-  value = std::strtod(literal.c_str(), NULL);
-  return true;
+  if (literal == "+inf" || literal == "inf" || literal == "+inff" ||
+      literal == "inff") {
+    return std::numeric_limits<double>::infinity();
+  }
+  if (literal == "-inf" || literal == "-inff") {
+    return -std::numeric_limits<double>::infinity();
+  }
+  return std::strtod(literal.c_str(), NULL);
+}
+
+static bool fits_char(double value) {
+  return !is_nan(value) && value >= 0 && value < 128;
+}
+
+static bool fits_int(double value) {
+  return !is_nan(value) && value > static_cast<double>(INT_MIN) - 1 &&
+         value < static_cast<double>(INT_MAX) + 1;
+}
+
+static bool fits_float(double value) {
+  return is_nan(value) || is_inf(value) ||
+         (value <= std::numeric_limits<float>::max() &&
+          value >= -std::numeric_limits<float>::max());
 }
 
 static std::string format_floating(double value, const std::string &suffix) {
@@ -127,75 +165,123 @@ static std::string format_floating(double value, const std::string &suffix) {
   return result + suffix;
 }
 
-std::string ScalarConverter::_to_char(const std::string &literal) {
-  double value;
-  if (!parse_literal(literal, value) || is_nan(value) || value < 0 ||
-      value >= 128) {
-    throw ScalarConverter::ImpossibleConversionException();
-  }
-  char const c = static_cast<char>(value);
+static void print_impossible(const std::string &label) {
+  std::cout << label << ": impossible" << std::endl;
+}
+
+static void print_char(char c) {
   if (c < 32 || c > 126) {
-    throw ScalarConverter::NotDisplayableException();
+    std::cout << "char: Non displayable" << std::endl;
+  } else {
+    std::cout << "char: '" << c << "'" << std::endl;
   }
-  return "'" + std::string(1, c) + "'";
 }
 
-std::string ScalarConverter::_to_int(const std::string &literal) {
-  double value;
-  if (!parse_literal(literal, value) || is_nan(value) ||
-      value <= static_cast<double>(INT_MIN) - 1 ||
-      value >= static_cast<double>(INT_MAX) + 1) {
-    throw ScalarConverter::ImpossibleConversionException();
-  }
-  std::ostringstream out;
-  out << static_cast<int>(value);
-  return out.str();
+static void print_int(int i) { std::cout << "int: " << i << std::endl; }
+
+static void print_float(float f) {
+  std::cout << "float: " << format_floating(f, "f") << std::endl;
 }
 
-std::string ScalarConverter::_to_float(const std::string &literal) {
-  double value;
-  if (!parse_literal(literal, value)) {
-    throw ScalarConverter::ImpossibleConversionException();
-  }
-  if (is_nan(value) || is_inf(value)) {
-    return format_floating(value, "f");
-  }
-  if (value > std::numeric_limits<float>::max() ||
-      value < -std::numeric_limits<float>::max()) {
-    throw ScalarConverter::ImpossibleConversionException();
-  }
-  return format_floating(static_cast<float>(value), "f");
+static void print_double(double d) {
+  std::cout << "double: " << format_floating(d, "") << std::endl;
 }
 
-std::string ScalarConverter::_to_double(const std::string &literal) {
-  double value;
-  if (!parse_literal(literal, value)) {
-    throw ScalarConverter::ImpossibleConversionException();
+static void print_all_impossible() {
+  print_impossible("char");
+  print_impossible("int");
+  print_impossible("float");
+  print_impossible("double");
+}
+
+void ScalarConverter::_from_char(char c) {
+  print_char(c);
+  print_int(static_cast<int>(c));
+  print_float(static_cast<float>(c));
+  print_double(static_cast<double>(c));
+}
+
+void ScalarConverter::_from_int(int i) {
+  if (fits_char(i)) {
+    print_char(static_cast<char>(i));
+  } else {
+    print_impossible("char");
   }
-  return format_floating(value, "");
+  print_int(i);
+  print_float(static_cast<float>(i));
+  print_double(static_cast<double>(i));
+}
+
+void ScalarConverter::_from_float(float f) {
+  if (fits_char(f)) {
+    print_char(static_cast<char>(f));
+  } else {
+    print_impossible("char");
+  }
+  if (fits_int(f)) {
+    print_int(static_cast<int>(f));
+  } else {
+    print_impossible("int");
+  }
+  print_float(f);
+  print_double(static_cast<double>(f));
+}
+
+void ScalarConverter::_from_double(double d) {
+  if (fits_char(d)) {
+    print_char(static_cast<char>(d));
+  } else {
+    print_impossible("char");
+  }
+  if (fits_int(d)) {
+    print_int(static_cast<int>(d));
+  } else {
+    print_impossible("int");
+  }
+  if (fits_float(d)) {
+    print_float(static_cast<float>(d));
+  } else {
+    print_impossible("float");
+  }
+  print_double(d);
 }
 
 void ScalarConverter::convert(const std::string &literal) {
-  std::string (*const converters[])(const std::string &) = {
-      &ScalarConverter::_to_char, &ScalarConverter::_to_int,
-      &ScalarConverter::_to_float, &ScalarConverter::_to_double};
-  const char *const labels[] = {"char: ", "int: ", "float: ", "double: "};
-
-  for (int i = 0; i < 4; i++) {
-    try {
-      std::string const converted = converters[i](literal);
-      std::cout << labels[i] << converted << std::endl;
-    } catch (const std::exception &e) {
-      std::cout << labels[i] << e.what() << std::endl;
+  switch (detect_type(literal)) {
+    case kChar:
+      _from_char(literal.length() == 1 ? literal[0] : literal[1]);
+      break;
+    case kInt: {
+      errno            = 0;
+      long const value = std::strtol(literal.c_str(), NULL, 10);
+      if (errno == ERANGE || value < INT_MIN || value > INT_MAX) {
+        print_all_impossible();
+      } else {
+        _from_int(static_cast<int>(value));
+      }
+      break;
     }
+    case kFloat: {
+      double const value = parse_floating(literal);
+      if (!fits_float(value)) {
+        print_all_impossible();
+      } else {
+        _from_float(static_cast<float>(value));
+      }
+      break;
+    }
+    case kDouble: {
+      errno              = 0;
+      double const value = parse_floating(literal);
+      if (errno == ERANGE) {
+        print_all_impossible();
+      } else {
+        _from_double(value);
+      }
+      break;
+    }
+    case kInvalid:
+      print_all_impossible();
+      break;
   }
-}
-
-const char *ScalarConverter::NotDisplayableException::what() const throw() {
-  return "Non displayable";
-}
-
-const char *ScalarConverter::ImpossibleConversionException::what() const
-    throw() {
-  return "impossible";
 }
