@@ -1,8 +1,8 @@
-NAME = ex00
+NAME = serializer
 
 CXX = c++ -g
 
-SRCS = main.cpp Animal.cpp Cat.cpp Dog.cpp WrongAnimal.cpp WrongCat.cpp
+SRCS = main.cpp Serializer.cpp
 
 OBJS = $(addprefix ./, $(SRCS:.cpp=.o))
 
