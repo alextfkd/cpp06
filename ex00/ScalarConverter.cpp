@@ -194,14 +194,14 @@ static void print_all_impossible() {
   print_impossible("double");
 }
 
-void ScalarConverter::_from_char(char c) {
+static void from_char(char c) {
   print_char(c);
   print_int(static_cast<int>(c));
   print_float(static_cast<float>(c));
   print_double(static_cast<double>(c));
 }
 
-void ScalarConverter::_from_int(int i) {
+static void from_int(int i) {
   if (fits_char(i)) {
     print_char(static_cast<char>(i));
   } else {
@@ -212,7 +212,7 @@ void ScalarConverter::_from_int(int i) {
   print_double(static_cast<double>(i));
 }
 
-void ScalarConverter::_from_float(float f) {
+static void from_float(float f) {
   if (fits_char(f)) {
     print_char(static_cast<char>(f));
   } else {
@@ -227,7 +227,7 @@ void ScalarConverter::_from_float(float f) {
   print_double(static_cast<double>(f));
 }
 
-void ScalarConverter::_from_double(double d) {
+static void from_double(double d) {
   if (fits_char(d)) {
     print_char(static_cast<char>(d));
   } else {
@@ -249,7 +249,7 @@ void ScalarConverter::_from_double(double d) {
 void ScalarConverter::convert(const std::string &literal) {
   switch (detect_type(literal)) {
     case kChar:
-      _from_char(literal.length() == 1 ? literal[0] : literal[1]);
+      from_char(literal.length() == 1 ? literal[0] : literal[1]);
       break;
     case kInt: {
       errno            = 0;
@@ -257,7 +257,7 @@ void ScalarConverter::convert(const std::string &literal) {
       if (errno == ERANGE || value < INT_MIN || value > INT_MAX) {
         print_all_impossible();
       } else {
-        _from_int(static_cast<int>(value));
+        from_int(static_cast<int>(value));
       }
       break;
     }
@@ -266,7 +266,7 @@ void ScalarConverter::convert(const std::string &literal) {
       if (!fits_float(value)) {
         print_all_impossible();
       } else {
-        _from_float(static_cast<float>(value));
+        from_float(static_cast<float>(value));
       }
       break;
     }
@@ -276,7 +276,7 @@ void ScalarConverter::convert(const std::string &literal) {
       if (errno == ERANGE) {
         print_all_impossible();
       } else {
-        _from_double(value);
+        from_double(value);
       }
       break;
     }

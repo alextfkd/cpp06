@@ -48,11 +48,6 @@ class ScalarConverter {
   ScalarConverter &operator=(const ScalarConverter &other);
   ~ScalarConverter();
 
-  static void _from_char(char c);
-  static void _from_int(int i);
-  static void _from_float(float f);
-  static void _from_double(double d);
-
  public:
   static void convert(const std::string &literal);
 };
